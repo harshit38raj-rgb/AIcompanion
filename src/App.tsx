@@ -21,8 +21,26 @@ import {
 } from "./components/ProgressDashboard.tsx";
 import { AiChatPanel } from "./components/AiChatPanel.tsx";
 import { FlashcardsPanel } from "./components/FlashcardsPanel.tsx";
+import {
+  GamingBackdrop,
+  type BackdropFxMode
+} from "./components/GamingBackdrop.tsx";
+import { AudioStageBar } from "./components/AudioStageBar.tsx";
 
 const HISTORY_STORAGE_KEY = "binary-search-companion-run-history-v1";
+const FX_MODE_STORAGE_KEY = "gaming-backdrop-fx-v1";
+
+function loadSavedFxMode(): BackdropFxMode {
+  try {
+    const raw = window.localStorage.getItem(FX_MODE_STORAGE_KEY);
+    if (raw === "full" || raw === "subtle" || raw === "off") {
+      return raw;
+    }
+  } catch {
+    // Ignore storage access errors.
+  }
+  return "full";
+}
 
 const INITIAL_STATE: PublicRunState = {
   turnCount: 0,
@@ -111,6 +129,15 @@ export default function App() {
   const [runHistory, setRunHistory] = useState<RunHistoryRecord[]>(() =>
     loadSavedHistory()
   );
+  const [fxMode, setFxMode] = useState<BackdropFxMode>(() => loadSavedFxMode());
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(FX_MODE_STORAGE_KEY, fxMode);
+    } catch {
+      // Ignore storage access errors.
+    }
+  }, [fxMode]);
 
   useEffect(() => {
     try {
@@ -335,15 +362,17 @@ export default function App() {
   const visualSolutionRevealed = runState.runEnded && Boolean(summary);
 
   return (
-    <div className="min-h-screen flex flex-col bg-black text-zinc-50">
-      <header className="bg-[#050805] border-b border-[#1A2B1A]">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            className="font-display text-lg font-bold tracking-tight text-[#39FF14] whitespace-nowrap shrink-0"
-          >
-            Teach, Don’t Tell
-          </a>
+    <div className="relative min-h-screen bg-black text-zinc-50">
+      <GamingBackdrop fxMode={fxMode} />
+      <div className="relative z-10 min-h-screen flex flex-col">
+        <header className="bg-[#050805]/85 backdrop-blur-md border-b border-[#1A2B1A]">
+          <div className="max-w-[1200px] mx-auto px-4 sm:px-8 h-16 flex items-center justify-between gap-8">
+            <a
+              href="#top"
+              className="font-display text-lg font-bold tracking-tight text-[#39FF14] whitespace-nowrap shrink-0"
+            >
+              Teach, Don’t Tell
+            </a>
 
           <nav
             aria-label="Workspace sections"
@@ -402,6 +431,8 @@ export default function App() {
         id="top"
         className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-8 py-7 sm:py-9 space-y-8"
       >
+        <AudioStageBar fxMode={fxMode} onFxModeChange={setFxMode} />
+
         <div>
           <section className="max-w-3xl mb-6">
             <p className="text-sm font-medium text-[#39FF14]">
@@ -517,6 +548,7 @@ export default function App() {
 
         <AiChatPanel />
       </main>
+      </div>
     </div>
   );
 }
