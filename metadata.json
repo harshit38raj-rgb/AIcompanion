@@ -1,0 +1,6 @@
+{
+  "name": "AI Learning Companion – Teach, Don't Tell",
+  "description": "A Socratic binary-search learning companion that guides learners one decision at a time.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
