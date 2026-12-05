@@ -8,7 +8,7 @@ export function detectConceptualDiagramKind(
 ): ConceptualDiagramKind {
   const lower = text.toLowerCase();
   if (
-    /\b(log|complex|halv|half|time|space|steps|o\(log|speed|efficien)\b/.test(
+    /\b(log|complex|halv|half|time|space|how many steps|number of steps|max steps|worst case|o\(log|speed|efficien)\b/.test(
       lower
     )
   ) {
@@ -44,6 +44,20 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
   const fillFor = (node: FlowchartFocus) =>
     focus === node ? "#0E290C" : "#081008";
 
+  const interactiveNodeProps = (node: FlowchartFocus, label: string) => ({
+    role: "button" as const,
+    tabIndex: 0,
+    "aria-label": label,
+    "aria-pressed": focus === node,
+    onClick: () => setFocus(node),
+    onKeyDown: (event: React.KeyboardEvent<SVGRectElement>) => {
+      if (event.key === "Enter" || event.key === " ") {
+        event.preventDefault();
+        setFocus(node);
+      }
+    }
+  });
+
   return (
     <div className="space-y-3">
       {!compact && (
@@ -62,6 +76,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
               key={btn.id}
               type="button"
               onClick={() => setFocus(btn.id)}
+              aria-pressed={focus === btn.id}
               className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors cursor-pointer ${
                 focus === btn.id
                   ? "bg-[#39FF14] text-black border-[#39FF14] font-semibold"
@@ -150,7 +165,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke={strokeFor("stop")}
             strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => setFocus("stop")}
+            {...interactiveNodeProps("stop", "Loop condition while low is less than or equal to high")}
           />
           <text
             x="380"
@@ -198,7 +213,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke={focus === "stop" ? "#F87171" : "#5C2222"}
             strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => setFocus("stop")}
+            {...interactiveNodeProps("stop", "Return minus one when target is absent")}
           />
           <text
             x="663"
@@ -245,7 +260,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke={strokeFor("mid")}
             strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => setFocus("mid")}
+            {...interactiveNodeProps("mid", "Compute middle index floor of low plus high divided by 2")}
           />
           <text
             x="380"
@@ -306,7 +321,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke={focus === "right" ? "#39FF14" : "#25506B"}
             strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => setFocus("right")}
+            {...interactiveNodeProps("right", "Case arr[mid] less than target: set low equals mid plus 1")}
           />
           <text
             x="130"
@@ -343,7 +358,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke="#39FF14"
             strokeWidth={focus === "match" ? "2.4" : "1.6"}
             className="cursor-pointer"
-            onClick={() => setFocus("match")}
+            {...interactiveNodeProps("match", "Case arr[mid] equals target: return mid")}
           />
           <text
             x="380"
@@ -380,7 +395,7 @@ export function FlowchartDiagram({ compact = false }: { compact?: boolean }) {
             stroke={focus === "left" ? "#39FF14" : "#22522E"}
             strokeWidth="1.8"
             className="cursor-pointer"
-            onClick={() => setFocus("left")}
+            {...interactiveNodeProps("left", "Case arr[mid] greater than target: set high equals mid minus 1")}
           />
           <text
             x="630"
@@ -944,7 +959,7 @@ export function DiagramExplainerPanel() {
 
         <div
           className="inline-flex flex-wrap items-center gap-1 p-1 bg-black border border-[#1E331E] rounded-lg"
-          role="group"
+          role="tablist"
           aria-label="Select conceptual diagram"
         >
           {(
@@ -957,6 +972,8 @@ export function DiagramExplainerPanel() {
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={tab === item.id}
               onClick={() => setTab(item.id)}
               className={`px-3 py-1.5 min-h-[34px] text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 tab === item.id
@@ -970,7 +987,7 @@ export function DiagramExplainerPanel() {
         </div>
       </div>
 
-      <div className="mt-5">
+      <div className="mt-5" role="tabpanel">
         {tab === "flowchart" && <FlowchartDiagram />}
         {tab === "halving" && <HalvingDiagram />}
         {tab === "boundaries" && <BoundaryDiagram />}

@@ -97,18 +97,27 @@ export function ProgressDashboard({
   }, [history]);
 
   const exerciseStats = useMemo(() => {
-    return exercises.map((ex) => {
-      const runs = history.filter((r) => r.exerciseId === ex.id);
-      let best: RunHistoryRecord | null = null;
-      for (const run of runs) {
-        if (!best || OUTCOME_RANK[run.outcome] > OUTCOME_RANK[best.outcome]) {
-          best = run;
-        }
+    const grouped = new Map<
+      string,
+      { attempts: number; best: RunHistoryRecord | null }
+    >();
+    for (const run of history) {
+      const current = grouped.get(run.exerciseId) ?? { attempts: 0, best: null };
+      current.attempts += 1;
+      if (
+        !current.best ||
+        OUTCOME_RANK[run.outcome] > OUTCOME_RANK[current.best.outcome]
+      ) {
+        current.best = run;
       }
+      grouped.set(run.exerciseId, current);
+    }
+    return exercises.map((ex) => {
+      const entry = grouped.get(ex.id);
       return {
         exercise: ex,
-        attempts: runs.length,
-        best
+        attempts: entry?.attempts ?? 0,
+        best: entry?.best ?? null
       };
     });
   }, [exercises, history]);
@@ -205,7 +214,7 @@ export function ProgressDashboard({
                       <span className="font-medium text-zinc-100 block">
                         {exercise.title}
                       </span>
-                      <span className="text-xs font-mono tabular-nums text-zinc-500">
+                      <span className="text-xs font-mono tabular-nums text-zinc-400">
                         {exercise.summaryLabel}
                       </span>
                     </td>
@@ -213,7 +222,7 @@ export function ProgressDashboard({
                       {best ? (
                         <OutcomeLabel outcome={best.outcome} />
                       ) : (
-                        <span className="text-xs text-zinc-500">
+                        <span className="text-xs text-zinc-400">
                           Not attempted
                         </span>
                       )}
@@ -269,6 +278,7 @@ export function ProgressDashboard({
                     key={tab.id}
                     type="button"
                     onClick={() => setFilter(tab.id)}
+                    aria-pressed={filter === tab.id}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       filter === tab.id
                         ? "bg-[#39FF14] text-black font-semibold"

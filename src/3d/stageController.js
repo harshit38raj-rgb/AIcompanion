@@ -24,6 +24,23 @@ export function isStageUnlocked(appState) {
   );
 }
 
+const traceCache = new Map();
+
+function getCachedSteps(array, target) {
+  const sig = Array.isArray(array) ? array.join(",") : "";
+  const key = `${sig}|${target}`;
+  let cached = traceCache.get(key);
+  if (!cached) {
+    cached = getTraceForProblem(array, target);
+    if (traceCache.size > 32) {
+      const oldest = traceCache.keys().next().value;
+      if (oldest !== undefined) traceCache.delete(oldest);
+    }
+    traceCache.set(key, cached);
+  }
+  return cached;
+}
+
 /**
  * Pure mapping from read-only app state + replay controls to a sanitized scene snapshot.
  * Before unlock, pointer positions, mid, discarded indices, and foundIndex are guaranteed null/empty.
@@ -38,7 +55,7 @@ export function computeStageSnapshot({
   target = TARGET_VALUE
 }) {
   const unlocked = isStageUnlocked(appState);
-  const steps = getTraceForProblem(array, target);
+  const steps = getCachedSteps(array, target);
   const totalSteps = steps.length;
 
   if (!unlocked) {

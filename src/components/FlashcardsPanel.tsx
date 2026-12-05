@@ -114,6 +114,7 @@ export function FlashcardsPanel() {
               key={item.id}
               type="button"
               onClick={() => selectCard(idx)}
+              aria-pressed={activeIndex === idx}
               className={`px-3 py-1.5 min-h-[34px] text-xs font-mono font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeIndex === idx
                   ? "bg-[#39FF14] text-black"
@@ -143,6 +144,12 @@ export function FlashcardsPanel() {
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
+      </div>
+
+      <div className="sr-only" aria-live="polite">
+        {flipped
+          ? `Showing solution for Question ${card.id}: ${card.solution}`
+          : `Showing Question ${card.id}: ${card.question}`}
       </div>
 
       <div className="mt-5" style={{ perspective: "1200px" }}>

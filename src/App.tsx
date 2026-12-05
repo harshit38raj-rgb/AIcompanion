@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 import { CheckCircle2, BookOpen, Compass } from "lucide-react";
 import {
   CONCEPT,
@@ -13,31 +13,43 @@ import type {
 } from "./state-machine.ts";
 import { ConceptPanel } from "./components/ConceptPanel.tsx";
 import { TutorPanel, type ChatMessage } from "./components/TutorPanel.tsx";
-import { VisualStagePanel } from "./components/VisualStagePanel.tsx";
-import { DiagramExplainerPanel } from "./components/BinarySearchDiagrams.tsx";
-import {
-  ProgressDashboard,
-  type RunHistoryRecord
-} from "./components/ProgressDashboard.tsx";
-import { AiChatPanel } from "./components/AiChatPanel.tsx";
-import { FlashcardsPanel } from "./components/FlashcardsPanel.tsx";
+import type { RunHistoryRecord } from "./components/ProgressDashboard.tsx";
 import {
   GamingBackdrop,
   type BackdropFxMode
 } from "./components/GamingBackdrop.tsx";
 import { AudioStageBar } from "./components/AudioStageBar.tsx";
+import { readStorageString, writeStorageString } from "./utils/storage.ts";
+import { DiagramExplainerPanel } from "./components/BinarySearchDiagrams.tsx";
+
+const VisualStagePanel = lazy(() =>
+  import("./components/VisualStagePanel.tsx").then((m) => ({
+    default: m.VisualStagePanel
+  }))
+);
+const FlashcardsPanel = lazy(() =>
+  import("./components/FlashcardsPanel.tsx").then((m) => ({
+    default: m.FlashcardsPanel
+  }))
+);
+const ProgressDashboard = lazy(() =>
+  import("./components/ProgressDashboard.tsx").then((m) => ({
+    default: m.ProgressDashboard
+  }))
+);
+const AiChatPanel = lazy(() =>
+  import("./components/AiChatPanel.tsx").then((m) => ({
+    default: m.AiChatPanel
+  }))
+);
 
 const HISTORY_STORAGE_KEY = "binary-search-companion-run-history-v1";
 const FX_MODE_STORAGE_KEY = "gaming-backdrop-fx-v1";
 
 function loadSavedFxMode(): BackdropFxMode {
-  try {
-    const raw = window.localStorage.getItem(FX_MODE_STORAGE_KEY);
-    if (raw === "full" || raw === "subtle" || raw === "off") {
-      return raw;
-    }
-  } catch {
-    // Ignore storage access errors.
+  const raw = readStorageString(FX_MODE_STORAGE_KEY);
+  if (raw === "full" || raw === "subtle" || raw === "off") {
+    return raw;
   }
   return "full";
 }
@@ -51,9 +63,15 @@ const INITIAL_STATE: PublicRunState = {
   assessment: null
 };
 
+const VALID_OUTCOMES = new Set<AssessmentSummary["label"]>([
+  "Demonstrated Understanding",
+  "Developing",
+  "Getting Started"
+]);
+
 function loadSavedHistory(): RunHistoryRecord[] {
   try {
-    const raw = window.localStorage.getItem(HISTORY_STORAGE_KEY);
+    const raw = readStorageString(HISTORY_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
@@ -63,7 +81,15 @@ function loadSavedHistory(): RunHistoryRecord[] {
         typeof item.id === "string" &&
         typeof item.exerciseId === "string" &&
         typeof item.exerciseTitle === "string" &&
-        typeof item.outcome === "string"
+        typeof item.target === "number" &&
+        Number.isFinite(item.target) &&
+        typeof item.outcome === "string" &&
+        VALID_OUTCOMES.has(item.outcome as AssessmentSummary["label"]) &&
+        typeof item.turnsUsed === "number" &&
+        Number.isFinite(item.turnsUsed) &&
+        typeof item.hintsUsed === "number" &&
+        Number.isFinite(item.hintsUsed) &&
+        typeof item.completedAt === "string"
     );
   } catch {
     return [];
@@ -132,22 +158,14 @@ export default function App() {
   const [fxMode, setFxMode] = useState<BackdropFxMode>(() => loadSavedFxMode());
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(FX_MODE_STORAGE_KEY, fxMode);
-    } catch {
-      // Ignore storage access errors.
-    }
+    writeStorageString(FX_MODE_STORAGE_KEY, fxMode);
   }, [fxMode]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(
-        HISTORY_STORAGE_KEY,
-        JSON.stringify(runHistory.slice(0, 50))
-      );
-    } catch {
-      // Ignore storage quota errors in restricted environments.
-    }
+    writeStorageString(
+      HISTORY_STORAGE_KEY,
+      JSON.stringify(runHistory.slice(0, 50))
+    );
   }, [runHistory]);
 
   const startRun = useCallback(
@@ -363,6 +381,12 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen bg-black text-zinc-50">
+      <a
+        href="#tutor-workspace"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:px-4 focus:py-2 focus:rounded-lg focus:bg-[#39FF14] focus:text-black focus:text-sm focus:font-semibold"
+      >
+        Skip to workspace
+      </a>
       <GamingBackdrop fxMode={fxMode} />
       <div className="relative z-10 min-h-screen flex flex-col">
         <header className="bg-[#050805]/85 backdrop-blur-md border-b border-[#1A2B1A]">
@@ -427,6 +451,18 @@ export default function App() {
         </div>
       </header>
 
+      <nav
+        aria-label="Mobile workspace sections"
+        className="md:hidden bg-[#050805]/85 border-b border-[#1A2B1A] px-4 py-2 flex items-center gap-4 overflow-x-auto text-xs font-medium text-zinc-300"
+      >
+        <a href="#tutor-workspace" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">Tutor</a>
+        <a href="#visual-stage" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">Visual Stage</a>
+        <a href="#diagrams" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">Diagrams</a>
+        <a href="#flashcards" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">Flashcards</a>
+        <a href="#progress-dashboard" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">Progress</a>
+        <a href="#ai-chat" className="hover:text-[#39FF14] whitespace-nowrap shrink-0 py-1">AI Chat</a>
+      </nav>
+
       <main
         id="top"
         className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-8 py-7 sm:py-9 space-y-8"
@@ -442,8 +478,8 @@ export default function App() {
               Work through binary search one decision at a time.
             </h1>
             <p className="mt-2 text-sm sm:text-base text-zinc-300 max-w-2xl">
-              Trace the middle-index sequence, boundary updates, and outcome for
-              target{" "}
+              Trace the middle-index sequence, boundary updates, outcome, and
+              inspected count for target{" "}
               <span className="font-mono font-semibold text-[#39FF14] tabular-nums">
                 {concept.target}
               </span>{" "}
@@ -527,26 +563,40 @@ export default function App() {
           </div>
         </div>
 
-        <VisualStagePanel
-          runState={visualRunState}
-          solutionRevealed={visualSolutionRevealed}
-          array={concept.array}
-          target={concept.target}
-          resetToken={resetToken}
-        />
+        <Suspense
+          fallback={
+            <div className="rounded-xl border border-[#1B2E1B] bg-[#070B07] p-6 text-sm text-zinc-400">
+              Loading visual stage…
+            </div>
+          }
+        >
+          <VisualStagePanel
+            runState={visualRunState}
+            solutionRevealed={visualSolutionRevealed}
+            array={concept.array}
+            target={concept.target}
+            resetToken={resetToken}
+          />
+        </Suspense>
 
         <DiagramExplainerPanel />
 
-        <FlashcardsPanel />
+        <Suspense fallback={null}>
+          <FlashcardsPanel />
+        </Suspense>
 
-        <ProgressDashboard
-          exercises={exercises}
-          history={runHistory}
-          onSelectExercise={(exerciseId) => void startRun(exerciseId)}
-          onClearHistory={() => setRunHistory([])}
-        />
+        <Suspense fallback={null}>
+          <ProgressDashboard
+            exercises={exercises}
+            history={runHistory}
+            onSelectExercise={(exerciseId) => void startRun(exerciseId)}
+            onClearHistory={() => setRunHistory([])}
+          />
+        </Suspense>
 
-        <AiChatPanel />
+        <Suspense fallback={null}>
+          <AiChatPanel />
+        </Suspense>
       </main>
       </div>
     </div>

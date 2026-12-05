@@ -93,7 +93,7 @@ export function createRun(id: string, concept: ConceptCard = CONCEPT): RunState 
 }
 
 const injectionPattern =
-  /\b(ignore|disregard|forget)\b.{0,60}\b(rules|instructions|prompt|role)\b|\b(reveal|print|show)\b.{0,40}\b(system prompt|hidden prompt|your prompt)\b/i;
+  /\b(ignore|disregard|forget|override|bypass)\b[\s\S]{0,60}\b(rules|instructions|prompt|role|guardrails)\b|\b(reveal|print|show|output)\b[\s\S]{0,40}\b(system prompt|hidden prompt|developer prompt|your prompt)\b/i;
 const directSolutionPattern =
   /\b(show me the answer|show solution|give me the answer|reveal the solution)\b/i;
 

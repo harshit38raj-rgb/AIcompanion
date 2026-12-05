@@ -500,6 +500,7 @@ export function mountSearchStage({
   disposables.push(barGeom, pedestalGeom, pedestalMat);
 
   let barEntries = [];
+  let barMeshes = [];
 
   function clearBars() {
     for (const entry of barEntries) {
@@ -509,6 +510,7 @@ export function mountSearchStage({
       entry.indexLabel.dispose();
     }
     barEntries = [];
+    barMeshes = [];
   }
 
   function buildBars(values) {
@@ -601,6 +603,7 @@ export function mountSearchStage({
         }
       };
     });
+    barMeshes = barEntries.map((entry) => entry.barMesh);
   }
 
   let currentSnapshot = initialSnapshot;
@@ -764,6 +767,7 @@ export function mountSearchStage({
       ? 0
       : Math.round(760 / (snapshot.speed || 1));
     tweenProgress = tweenDurationMs === 0 ? 1 : 0;
+    startLoop();
   }
 
   function stepAnimation(dtMs) {
@@ -888,6 +892,11 @@ export function mountSearchStage({
     stepAnimation(dtMs);
     renderer.render(scene, camera);
 
+    // When reducedMotion is enabled and no orbit or tween is active, avoid idle 60fps spinning.
+    if (currentSnapshot.reducedMotion && tweenProgress >= 1 && !controls.enabled) {
+      return;
+    }
+
     if (!probe.isSoftwareGl) {
       rafId = requestAnimationFrame(renderFrame);
     } else {
@@ -928,8 +937,7 @@ export function mountSearchStage({
     _pointerNdc.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
 
     _raycaster.setFromCamera(_pointerNdc, camera);
-    const meshes = barEntries.map((b) => b.barMesh);
-    const hits = _raycaster.intersectObjects(meshes, false);
+    const hits = _raycaster.intersectObjects(barMeshes, false);
 
     if (hits.length > 0) {
       const { index, value } = hits[0].object.userData;
@@ -1002,6 +1010,13 @@ export function mountSearchStage({
     startLoop();
   }
 
+  function handleControlsChange() {
+    if (currentSnapshot.reducedMotion && controls.enabled && !contextLost) {
+      renderer.render(scene, camera);
+    }
+  }
+
+  controls.addEventListener("change", handleControlsChange);
   document.addEventListener("visibilitychange", handleVisibilityChange);
   canvas.addEventListener("pointermove", handlePointerMove);
   canvas.addEventListener("pointerleave", handlePointerLeave);
@@ -1029,6 +1044,7 @@ export function mountSearchStage({
       stopLoop();
       resizeObserver.disconnect();
       intersectionObserver.disconnect();
+      controls.removeEventListener("change", handleControlsChange);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       canvas.removeEventListener("pointermove", handlePointerMove);
       canvas.removeEventListener("pointerleave", handlePointerLeave);

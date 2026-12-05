@@ -98,22 +98,29 @@ function Fallback2DStage({
           const isFound = snapshot.showPointers && snapshot.foundIndex === index;
           const heightPct = Math.round(24 + (value / maxVal) * 66);
 
+          const updateHover = (el: HTMLElement) => {
+            const rect = el.getBoundingClientRect();
+            const parentRect =
+              el.parentElement?.parentElement?.getBoundingClientRect();
+            onHoverChange({
+              index,
+              value,
+              x: parentRect ? rect.left - parentRect.left + rect.width / 2 : 0,
+              y: parentRect ? rect.top - parentRect.top + 28 : 0
+            });
+          };
+
           return (
             <div
               key={index}
-              className="flex-1 h-full flex flex-col items-center justify-end min-w-0"
-              onMouseEnter={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                const parentRect =
-                  e.currentTarget.parentElement?.parentElement?.getBoundingClientRect();
-                onHoverChange({
-                  index,
-                  value,
-                  x: parentRect ? rect.left - parentRect.left + rect.width / 2 : 0,
-                  y: parentRect ? rect.top - parentRect.top + 28 : 0
-                });
-              }}
+              tabIndex={0}
+              role="group"
+              aria-label={`Array index ${index}, value ${value}${isFound ? ", target found" : isMid ? ", mid" : isDiscarded ? ", discarded" : ""}`}
+              className="flex-1 h-full flex flex-col items-center justify-end min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-[#39FF14]"
+              onMouseEnter={(e) => updateHover(e.currentTarget)}
               onMouseLeave={() => onHoverChange(null)}
+              onFocus={(e) => updateHover(e.currentTarget)}
+              onBlur={() => onHoverChange(null)}
             >
               <div className="min-h-[22px] flex items-center justify-center gap-0.5 mb-1">
                 {isLow && (
@@ -138,7 +145,7 @@ function Fallback2DStage({
                   isFound
                     ? "text-[#39FF14]"
                     : isDiscarded
-                    ? "text-zinc-600"
+                    ? "text-zinc-400"
                     : "text-zinc-100"
                 }`}
               >
@@ -153,7 +160,7 @@ function Fallback2DStage({
                     : isMid
                     ? "bg-amber-400/70 border-amber-300"
                     : isDiscarded
-                    ? "bg-zinc-800/70 border-zinc-700/50 opacity-25 translate-y-1.5"
+                    ? "bg-zinc-800/70 border-zinc-700/50 opacity-35 translate-y-1.5"
                     : "bg-slate-600/80 border-slate-400/60"
                 }`}
               />
@@ -572,6 +579,7 @@ export function VisualStagePanel({
                 key={spd}
                 type="button"
                 disabled={!snapshot.unlocked}
+                aria-pressed={snapshot.speed === spd}
                 onClick={() => controller.setSpeed(spd)}
                 className={`px-2.5 py-1.5 min-h-[34px] text-xs font-mono font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                   snapshot.speed === spd

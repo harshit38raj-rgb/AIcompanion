@@ -21,7 +21,11 @@ interface PulseWave {
 
 const GLYPHS = ["0", "1", "◇", "▸", "+"];
 
-function createParticles(count: number, width: number, height: number): Particle[] {
+function createParticles(
+  count: number,
+  width: number,
+  height: number
+): Particle[] {
   const list: Particle[] = [];
   for (let i = 0; i < count; i += 1) {
     list.push({
@@ -54,6 +58,36 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
     let width = window.innerWidth;
     let height = window.innerHeight;
     let dpr = Math.min(window.devicePixelRatio || 1, 2);
+    let cachedSkyGrad: CanvasGradient | null = null;
+    let cachedHaloGrad: CanvasGradient | null = null;
+    let cachedHaloRadius = 1;
+
+    const rebuildCachedResources = () => {
+      const horizonY = height * 0.48;
+      const centerX = width * 0.5;
+
+      const sky = ctx.createRadialGradient(
+        centerX,
+        height * 0.34,
+        20,
+        centerX,
+        height * 0.45,
+        Math.max(width, height) * 0.85
+      );
+      sky.addColorStop(0, "rgba(18, 52, 16, 0.34)");
+      sky.addColorStop(0.45, "rgba(6, 18, 7, 0.24)");
+      sky.addColorStop(1, "rgba(0, 0, 0, 0.96)");
+      cachedSkyGrad = sky;
+
+      cachedHaloRadius = Math.max(120, Math.min(width, height) * 0.28);
+      const halo = ctx.createRadialGradient(0, 0, 8, 0, 0, cachedHaloRadius);
+      halo.addColorStop(0, "rgba(57, 255, 20, 0.28)");
+      halo.addColorStop(0.55, "rgba(22, 163, 74, 0.12)");
+      halo.addColorStop(1, "rgba(0, 0, 0, 0)");
+      cachedHaloGrad = halo;
+
+      void horizonY;
+    };
 
     const resize = () => {
       width = window.innerWidth;
@@ -64,13 +98,16 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.font = "600 11px 'IBM Plex Mono', monospace";
+      rebuildCachedResources();
     };
 
     resize();
     window.addEventListener("resize", resize);
 
-    const particleCount = fxMode === "full" ? 64 : fxMode === "subtle" ? 28 : 0;
-    const particles = createParticles(particleCount, width, height);
+    const particleCount = fxMode === "full" ? 60 : fxMode === "subtle" ? 24 : 0;
+    const particles =
+      particleCount > 0 ? createParticles(particleCount, width, height) : [];
     const pulseWaves: PulseWave[] = [];
     let lastBeatTrigger = 0;
     let gridScroll = 0;
@@ -83,20 +120,10 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
 
       ctx.clearRect(0, 0, width, height);
 
-      // Deep vault radial base
-      const skyGrad = ctx.createRadialGradient(
-        width * 0.5,
-        height * 0.34,
-        20,
-        width * 0.5,
-        height * 0.45,
-        Math.max(width, height) * 0.85
-      );
-      skyGrad.addColorStop(0, "rgba(18, 52, 16, 0.34)");
-      skyGrad.addColorStop(0.45, "rgba(6, 18, 7, 0.24)");
-      skyGrad.addColorStop(1, "rgba(0, 0, 0, 0.96)");
-      ctx.fillStyle = skyGrad;
-      ctx.fillRect(0, 0, width, height);
+      if (cachedSkyGrad) {
+        ctx.fillStyle = cachedSkyGrad;
+        ctx.fillRect(0, 0, width, height);
+      }
 
       if (fxMode === "off") {
         return;
@@ -104,36 +131,40 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
 
       const energy = gamingAudio.getEnergy();
       const intensity = fxMode === "subtle" ? 0.45 : 1;
-      const bassBoost = energy.isPlaying ? energy.bass : 0.12 + 0.06 * Math.sin(now * 0.0014);
-      const midBoost = energy.isPlaying ? energy.mid : 0.1 + 0.05 * Math.cos(now * 0.0018);
+      const bassBoost = energy.isPlaying
+        ? energy.bass
+        : 0.12 + 0.06 * Math.sin(now * 0.0014);
+      const midBoost = energy.isPlaying
+        ? energy.mid
+        : 0.1 + 0.05 * Math.cos(now * 0.0018);
       const beatPulse = energy.isPlaying ? energy.beatPulse : 0.15;
 
       const horizonY = height * 0.48;
       const centerX = width * 0.5;
 
-      // Spawn concentric beat pulse rings when music hits
-      if (!staticOnly && energy.isPlaying && beatPulse > 0.72 && now - lastBeatTrigger > 260) {
+      if (
+        !staticOnly &&
+        energy.isPlaying &&
+        beatPulse > 0.72 &&
+        now - lastBeatTrigger > 260
+      ) {
         lastBeatTrigger = now;
         pulseWaves.push({ radius: 36, alpha: 0.38 * intensity });
       }
 
-      // 1. Cyber horizon glow & sun/vault halo
-      const haloRadius = Math.min(width, height) * (0.24 + bassBoost * 0.09 * intensity);
-      const haloGrad = ctx.createRadialGradient(
-        centerX,
-        horizonY,
-        8,
-        centerX,
-        horizonY,
-        haloRadius
-      );
-      haloGrad.addColorStop(0, `rgba(57, 255, 20, ${(0.18 + beatPulse * 0.14) * intensity})`);
-      haloGrad.addColorStop(0.55, `rgba(22, 163, 74, ${(0.08 + midBoost * 0.08) * intensity})`);
-      haloGrad.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = haloGrad;
-      ctx.beginPath();
-      ctx.arc(centerX, horizonY, haloRadius, 0, Math.PI * 2);
-      ctx.fill();
+      // 1. Cyber horizon glow (uses cached radial gradient scaled smoothly)
+      if (cachedHaloGrad) {
+        const scale = 0.86 + bassBoost * 0.34 * intensity;
+        ctx.save();
+        ctx.translate(centerX, horizonY);
+        ctx.scale(scale, scale);
+        ctx.globalAlpha = Math.min(1, (0.7 + beatPulse * 0.35) * intensity);
+        ctx.fillStyle = cachedHaloGrad;
+        ctx.beginPath();
+        ctx.arc(0, 0, cachedHaloRadius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
 
       // Rotating geometric vault reticle rings
       ctx.save();
@@ -173,7 +204,8 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
 
       // 2. Perspective floor grid receding to horizon
       if (!staticOnly) {
-        gridScroll = (gridScroll + dt * (0.42 + bassBoost * 0.85 * intensity)) % 1;
+        gridScroll =
+          (gridScroll + dt * (0.42 + bassBoost * 0.85 * intensity)) % 1;
       }
 
       ctx.save();
@@ -181,7 +213,6 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
       ctx.rect(0, horizonY, width, height - horizonY);
       ctx.clip();
 
-      // Horizontal perspective lines
       const rows = 14;
       for (let i = 0; i < rows; i += 1) {
         const progress = (i + gridScroll) / rows;
@@ -196,13 +227,13 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
         ctx.stroke();
       }
 
-      // Vertical perspective spokes
       const spokes = 18;
       const spread = width * 1.45;
       for (let i = -spokes; i <= spokes; i += 1) {
         const ratio = i / spokes;
         const bottomX = centerX + ratio * spread;
-        const alpha = (0.08 + (1 - Math.min(1, Math.abs(ratio))) * 0.14) * intensity;
+        const alpha =
+          (0.08 + (1 - Math.min(1, Math.abs(ratio))) * 0.14) * intensity;
         ctx.strokeStyle = `rgba(57, 255, 20, ${alpha})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
@@ -240,7 +271,6 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
       }
 
       // 4. Floating neon particles & binary/vault sparks
-      ctx.font = "600 11px 'IBM Plex Mono', monospace";
       for (let i = 0; i < particles.length; i += 1) {
         const p = particles[i];
         if (!staticOnly) {
@@ -278,6 +308,13 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
       };
     }
 
+    const handleVisibility = () => {
+      if (!document.hidden) {
+        lastTime = performance.now();
+      }
+    };
+    document.addEventListener("visibilitychange", handleVisibility);
+
     const tick = (now: number) => {
       if (!document.hidden) {
         drawFrame(now, false);
@@ -289,6 +326,7 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
     return () => {
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("resize", resize);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [fxMode]);
 
@@ -298,7 +336,6 @@ export function GamingBackdrop({ fxMode }: { fxMode: BackdropFxMode }) {
       className="fixed inset-0 z-0 pointer-events-none overflow-hidden"
     >
       <canvas ref={canvasRef} className="block w-full h-full" />
-      {/* Measured readability scrim keeping center text crisp over animated backdrop */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,0,0,0.42)_0%,rgba(0,0,0,0.72)_100%)]" />
     </div>
   );

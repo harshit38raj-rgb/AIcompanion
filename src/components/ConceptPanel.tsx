@@ -212,6 +212,7 @@ export function ConceptPanel({
                   key={tool}
                   type="button"
                   onClick={() => setActiveTool(tool)}
+                  aria-pressed={activeTool === tool}
                   className={`px-3 py-1.5 min-h-[32px] text-xs font-mono font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     activeTool === tool
                       ? "bg-[#39FF14] text-black font-semibold"
@@ -264,7 +265,7 @@ export function ConceptPanel({
                         ? "bg-[#111C11] border-[#4ADE80]/70 text-zinc-50"
                         : inActiveWindow
                         ? "bg-[#0C120C] border-[#1F351F] text-zinc-100 hover:border-[#39FF14]/60"
-                        : "bg-black border-zinc-900 text-zinc-600"
+                        : "bg-black border-zinc-800 text-zinc-400"
                     } ${activeTrace ? "cursor-default" : "cursor-pointer"}`}
                   >
                     <span
@@ -277,7 +278,7 @@ export function ConceptPanel({
                     <span className="text-base font-mono font-semibold tabular-nums">
                       {value}
                     </span>
-                    <span className="text-[10px] font-mono text-zinc-500">
+                    <span className="text-[10px] font-mono text-zinc-400">
                       val
                     </span>
                   </button>
@@ -301,7 +302,7 @@ export function ConceptPanel({
                   );
                 })}
               </div>
-              <p className="mt-1 text-[11px] font-mono text-zinc-500">
+              <p className="mt-1 text-[11px] font-mono text-zinc-400">
                 Index (0 to {concept.array.length - 1})
               </p>
             </div>
@@ -391,6 +392,7 @@ export function ConceptPanel({
                     key={step.iter}
                     type="button"
                     onClick={() => setTraceStepIndex(idx)}
+                    aria-pressed={traceStepIndex === idx}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                       traceStepIndex === idx
                         ? "bg-[#39FF14] text-black font-semibold"

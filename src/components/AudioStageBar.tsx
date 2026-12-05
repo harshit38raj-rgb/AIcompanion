@@ -133,6 +133,7 @@ export function AudioStageBar({ fxMode, onFxModeChange }: AudioStageBarProps) {
                 gamingAudio.setVolume(Number(e.target.value) / 100)
               }
               aria-label="Music volume"
+              aria-valuetext={`${volumePercent}%`}
               className="w-20 sm:w-24 accent-[#39FF14] cursor-pointer"
             />
             <span className="font-mono tabular-nums text-zinc-400 w-9 text-right">

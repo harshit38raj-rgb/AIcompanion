@@ -1,3 +1,9 @@
+import {
+  readStorageNumber,
+  readStorageString,
+  writeStorageString
+} from "../utils/storage.ts";
+
 export type TrackId = "neon-vault" | "8bit-arcade" | "boss-pulse";
 
 export interface GamingTrack {
@@ -154,38 +160,19 @@ const TRACK_PATTERNS: Record<TrackId, TrackPattern> = {
 };
 
 function loadInitialTrack(): TrackId {
-  try {
-    const saved = window.localStorage.getItem(TRACK_STORAGE_KEY);
-    if (saved === "neon-vault" || saved === "8bit-arcade" || saved === "boss-pulse") {
-      return saved;
-    }
-  } catch {
-    // Ignore storage access errors.
+  const saved = readStorageString(TRACK_STORAGE_KEY);
+  if (saved === "neon-vault" || saved === "8bit-arcade" || saved === "boss-pulse") {
+    return saved;
   }
   return "neon-vault";
 }
 
 function loadInitialVolume(): number {
-  try {
-    const raw = window.localStorage.getItem(VOLUME_STORAGE_KEY);
-    if (raw !== null) {
-      const parsed = Number(raw);
-      if (Number.isFinite(parsed) && parsed >= 0 && parsed <= 1) {
-        return parsed;
-      }
-    }
-  } catch {
-    // Ignore storage access errors.
-  }
-  return 0.32;
+  return readStorageNumber(VOLUME_STORAGE_KEY, 0.32, 0, 1);
 }
 
 function loadInitialPaused(): boolean {
-  try {
-    return window.localStorage.getItem(PAUSED_STORAGE_KEY) === "true";
-  } catch {
-    return false;
-  }
+  return readStorageString(PAUSED_STORAGE_KEY) === "true";
 }
 
 class GamingSoundtrackEngine {
@@ -282,11 +269,7 @@ class GamingSoundtrackEngine {
 
     if (explicitUserAction) {
       this.userPaused = false;
-      try {
-        window.localStorage.setItem(PAUSED_STORAGE_KEY, "false");
-      } catch {
-        // Ignore storage errors.
-      }
+      writeStorageString(PAUSED_STORAGE_KEY, "false");
     }
 
     if (ctx.state === "suspended") {
@@ -326,11 +309,7 @@ class GamingSoundtrackEngine {
   pause(explicitUserAction = true) {
     if (explicitUserAction) {
       this.userPaused = true;
-      try {
-        window.localStorage.setItem(PAUSED_STORAGE_KEY, "true");
-      } catch {
-        // Ignore storage errors.
-      }
+      writeStorageString(PAUSED_STORAGE_KEY, "true");
     }
 
     if (this.schedulerTimer !== null) {
@@ -360,26 +339,31 @@ class GamingSoundtrackEngine {
 
   setTrack(nextTrackId: TrackId) {
     this.trackId = nextTrackId;
-    try {
-      window.localStorage.setItem(TRACK_STORAGE_KEY, nextTrackId);
-    } catch {
-      // Ignore storage errors.
-    }
+    writeStorageString(TRACK_STORAGE_KEY, nextTrackId);
     this.emit();
   }
 
   setVolume(nextVolume: number) {
     const clamped = Math.max(0, Math.min(1, nextVolume));
     this.volume = clamped;
-    try {
-      window.localStorage.setItem(VOLUME_STORAGE_KEY, String(clamped));
-    } catch {
-      // Ignore storage errors.
-    }
+    writeStorageString(VOLUME_STORAGE_KEY, String(clamped));
     if (this.ctx && this.masterGain && this.isPlaying) {
       this.masterGain.gain.setTargetAtTime(clamped, this.ctx.currentTime, 0.04);
     }
     this.emit();
+  }
+
+  dispose() {
+    this.pause(false);
+    if (this.ctx) {
+      void this.ctx.close();
+      this.ctx = null;
+      this.masterGain = null;
+      this.compressor = null;
+      this.analyser = null;
+      this.freqData = null;
+      this.noiseBuffer = null;
+    }
   }
 
   getEnergy(): AudioEnergy {
